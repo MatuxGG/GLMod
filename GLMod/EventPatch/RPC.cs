@@ -49,6 +49,26 @@ namespace GLMod
             }
         }
 
+        /// <summary>
+        /// RPC 1 (game id) is only accepted from the host; RPCs 2-4 (disconnects) only when the
+        /// declared name is the sender's own, as the InnerNetClientPatch senders always do.
+        /// </summary>
+        public static bool IsTrustedSender(int id, List<string> values, bool senderIsHost, string senderName)
+        {
+            switch (id)
+            {
+                case 1:
+                    return senderIsHost;
+                case InnerNetClientPatch.DISCONNECT_INTERNAL_RPC_ID:
+                case InnerNetClientPatch.HANDLE_DISCONNECT_RPC_ID:
+                case InnerNetClientPatch.ON_DISCONNECT_RPC_ID:
+                    return values != null && values.Count >= 2
+                        && !string.IsNullOrEmpty(senderName) && values[1] == senderName;
+                default:
+                    return true;
+            }
+        }
+
         public static IEnumerator handleRpc(int id, List<string> values)
         {
             string logMessage = $"[HandleRPC] {id.ToString()}: ";
@@ -106,7 +126,7 @@ namespace GLMod
         [HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.HandleRpc))]
         class HandleRpcPatch
         {
-            static void Postfix([HarmonyArgument(0)] byte callId, [HarmonyArgument(1)] MessageReader reader)
+            static void Postfix(PlayerControl __instance, [HarmonyArgument(0)] byte callId, [HarmonyArgument(1)] MessageReader reader)
             {
                 byte packetId = callId;
                 switch (packetId)
@@ -119,6 +139,16 @@ namespace GLMod
                         for (int i = 0; i < valuesLength; i++)
                         {
                             values.Add(reader.ReadString() ?? "");
+                        }
+
+                        // makeRpcCall sends on the sender's own PlayerControl: __instance is the sender
+                        bool senderIsHost = __instance != null && AmongUsClient.Instance != null
+                            && __instance.OwnerId == AmongUsClient.Instance.HostId;
+                        string senderName = __instance?.Data?.PlayerName;
+                        if (!GLRPCProcedure.IsTrustedSender(id, values, senderIsHost, senderName))
+                        {
+                            GLMod.log("[HandleRPC] Ignored RPC " + id + " from untrusted sender");
+                            break;
                         }
 
                         CoroutineRunner.Run(GLRPCProcedure.handleRpc(id, values));

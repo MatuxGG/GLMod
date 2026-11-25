@@ -68,6 +68,32 @@ namespace GLMod.Tests
             Assert.Equal(expected, LoginResponse.ReadBanReason(body));
         }
 
+        // Bug k0063: a 200 answer refused by TryParseTicketLogin was logged with the start of its body, game token included
+        [Theory]
+        [InlineData(200, "{\"token\":\"glm_abcdef0123456789abcdef\",\"username\":null,\"expiresAt\":1766000000}")]
+        [InlineData(200, "{\"token\":\"glm_abcdef0123456789abcdef\",\"username\":\"Matux\",\"expiresAt\":\"2026-12-01T00:00:00Z\"}")]
+        [InlineData(200, "{\"Token\":\"xyz_abcdef0123456789abcdef\",\"Username\":\"Matux\"}")]
+        [InlineData(500, "{\"debug\":\"glm_abcdef0123456789abcdef\"}")]
+        public void FailureDetail_NeverLogsTheGameToken_k0063(int statusCode, string body)
+        {
+            Assert.False(LoginResponse.TryParseTicketLogin(body, out _));
+
+            string detail = LoginResponse.FailureDetail(statusCode, body);
+
+            Assert.StartsWith($"HTTP {statusCode} ", detail);
+            Assert.DoesNotContain("glm_", detail);
+            Assert.DoesNotContain("abcdef0123456789", detail);
+        }
+
+        [Theory]
+        [InlineData(401, "{\"error\":\"Invalid ticket\"}", "HTTP 401 Invalid ticket")]
+        [InlineData(403, "", "HTTP 403 ")]
+        [InlineData(503, "Service Unavailable", "HTTP 503 Service Unavailable")]
+        public void FailureDetail_KeepsTheReasonOfAnErrorAnswer(int statusCode, string body, string expected)
+        {
+            Assert.Equal(expected, LoginResponse.FailureDetail(statusCode, body));
+        }
+
         [Theory]
         [InlineData("Matux#d1b20936-fe67-4cd3", "Matux")]
         [InlineData("glm_abc", "")]

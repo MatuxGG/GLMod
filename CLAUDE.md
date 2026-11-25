@@ -136,7 +136,7 @@ Every service is exposed statically via the main `GLMod` class and has a dedicat
   - `200` JSON `{"token": "glm_…", "username", "expiresAt"}` (`GLLoginResponse`) → logged in; the token is secret and goes as `Authorization: Bearer` on the calls that act for the player (`/game/addMyPlayer`, `/user/steamownerships`).
   - `401 {"error":"Invalid ticket"}` → sent once more after `STEAM_TICKET_RETRY_DELAY` (Steam may not have registered a brand new ticket yet).
   - `403` + body prefixed `"Banned: "` → banned, reason follows the prefix.
-  - anything else (no ticket, `429`, `503` Steam outage, network, an API without the ticket login — the old one answers 403 with an empty body) → **not logged in**, the reason is logged (`[Login] failed: …`).
+  - anything else (no ticket, `429`, `503` Steam outage, network, an API without the ticket login — the old one answers 403 with an empty body) → **not logged in**, the reason is logged (`[Login] failed: …`, `LoginResponse.FailureDetail`: the body of a refused `2xx` answer, or of any answer holding `glm_`, is never logged — it may carry the game token).
   - The ticket is cancelled (`CancelAuthTicket`) as soon as the login answered, whatever the outcome: it cannot be replayed.
   - A game token still valid for at least `GAME_TOKEN_REUSE_MARGIN_SECONDS` (compared with `ServerClock`) is reused by the next `Login()` (it runs on every main menu) without a new ticket.
 - **No legacy fallback** (user decision 2026-10-19): GLMod ≥ 5.7.0 never sends the unproven `steamId` login nor the `login` account name of `/game/addMyPlayer`, so a broken ticket login shows at once instead of being hidden by the old path. The site still accepts those for older GLMod versions until it closes them. Consequence: **GLMod ≥ 5.7.0 needs an API with the Steam ticket login** — deploy the site to production before publishing it.
@@ -156,7 +156,7 @@ Every service is exposed statically via the main `GLMod` class and has a dedicat
   - `StartGame(code, map, ranked)` — initializes a `GLGame`.
   - `SetRanked(ranked)` — updates the ranked flag on the current game (`bool` setter; stored as `"0"`/`"1"`).
   - `AddPlayer(name, role, team, color)` — adds a player to the current match.
-  - `SendGame(onComplete)` — uploads the match to the API (coroutine).
+  - `SendGame(onComplete)` — uploads the match to the API (coroutine); ignores the `/game/start` response and calls `onComplete(false)` without touching `Step` if a disconnect reset it (or the game changed) during the request (`IsSendGameResultCurrent`).
   - `SyncGameId(onComplete)` — broadcasts the match ID to non-hosts via RPC after `RPC_SYNC_TIMEOUT`; aborts without touching `Step` if a disconnect reset it (or the game changed) during the wait (`IsGameIdSyncCurrent`).
   - `AddMyPlayer(onComplete)` — registers the local player on the server (`gameId`, `playerName`; the site takes the account from the Bearer game token). Calls `onComplete(false)` when the host's game id has not arrived after `GAME_ID_WAIT_TIMEOUT`, when the game is reset meanwhile, or when `/game/addMyPlayer` fails (HTTP error or network failure).
   - `GetShieldPlayer(onComplete, onError)` — returns the player who would have benefited from a T1 shield (retries on HTTP 400).
@@ -405,6 +405,7 @@ Patches are applied automatically via `Harmony.PatchAll()` at the end of `Load()
   - `3`: `HandleDisconnect` → builds reason `DC_HANDLE_<value>`.
   - `4`: `OnDisconnect` → builds reason `DC_ON_<value>`.
   - Cases `2`–`4` carry `[reason, playerName]` and are sent by the matching `InnerNetClientPatch` patch (`OnDisconnect` sends `["On Disconnect", playerName]`). The sender records the same `DC_*` action locally: both sides build it with `InnerNetClientPatch.BuildDisconnectAction(rpcId, reason)`.
+  - **Sender check** (`GLRPCProcedure.IsTrustedSender`, called by `HandleRpcPatch` with the receiving `PlayerControl`, i.e. the sender): case `1` is ignored unless its `OwnerId` is `AmongUsClient.Instance.HostId`; cases `2`–`4` are ignored unless `values[1]` is the sender's own `PlayerName`.
   - (additional cases must be documented as they are added — **update this table**).
 
 > Any new RPC ID must be **reserved here** before implementation to prevent collisions.
@@ -651,6 +652,7 @@ GLMod/                                # Repo root
 │   ├── MainMenuManagerPatchTests.cs  # FormatInitError.
 │   ├── MurderPatchTests.cs           # Failed murders (guardian angel protection).
 │   ├── RankServiceTests.cs           # GetRank callback called once.
+│   ├── RpcSenderTests.cs             # RPC 240 sender check (IsTrustedSender).
 │   └── ShownTabTrackerTests.cs       # ShownTabTracker (menu OnShown notifications).
 ├── GLMod.TestHarness/                # E2E test plugin, see §11.5. Never shipped.
 │   ├── GLMod.TestHarness.csproj

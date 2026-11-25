@@ -61,6 +61,20 @@ namespace GLMod.Class
         }
 
         /// <summary>
+        /// Log detail of a failed /user/login answer. Never holds the body of a 2xx answer
+        /// or of a body with a game token: an answer refused by TryParseTicketLogin may still carry one.
+        /// </summary>
+        public static string FailureDetail(int statusCode, string body)
+        {
+            bool success = statusCode >= 200 && statusCode < 300;
+            if (success || (body != null && body.Contains(GameConstants.GAME_TOKEN_PREFIX, StringComparison.Ordinal)))
+            {
+                return $"HTTP {statusCode} unexpected answer (body hidden: it may hold the game token)";
+            }
+            return $"HTTP {statusCode} {PlayerApiResponse.ReadError(body) ?? PlayerApiResponse.Snippet(body, 100)}";
+        }
+
+        /// <summary>
         /// Account name of a legacy token ("username#keycloakId"), or "" when it has none.
         /// </summary>
         public static string AccountNameOfLegacyToken(string token)

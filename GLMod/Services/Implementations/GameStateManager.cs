@@ -183,6 +183,7 @@ namespace GLMod.Services.Implementations
             var form = BuildSendGameForm();
             Log("startGame: " + form["players"]);
 
+            GLGame game = CurrentGame;
             string responseString = null;
             string error = null;
 
@@ -198,7 +199,27 @@ namespace GLMod.Services.Implementations
                 yield break;
             }
 
+            // A disconnect, reset or new game during the request: do not bring the old game back
+            if (!IsSendGameResultCurrent(game, CurrentGame, Step))
+            {
+                Log("[SendGame] Game changed during request");
+                onComplete?.Invoke(false);
+                yield break;
+            }
+
             HandleSendGameResult(responseString, onComplete);
+        }
+
+        /// <summary>
+        /// Whether the /game/start response still belongs to the current game: the game is still the
+        /// current one and Step is still GameSent (a disconnect resets it to Initial, StartGame and
+        /// ResetGame replace the game).
+        /// </summary>
+        public static bool IsSendGameResultCurrent(GLGame game, GLGame currentGame, GameStep step)
+        {
+            return game != null
+                && ReferenceEquals(game, currentGame)
+                && step == GameStep.GameSent;
         }
 
         private bool CanSendGame(System.Action<bool> onComplete)
