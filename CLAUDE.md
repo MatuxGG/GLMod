@@ -405,6 +405,7 @@ Patches are applied automatically via `Harmony.PatchAll()` at the end of `Load()
   - `3`: `HandleDisconnect` → builds reason `DC_HANDLE_<value>`.
   - `4`: `OnDisconnect` → builds reason `DC_ON_<value>`.
   - Cases `2`–`4` carry `[reason, playerName]` and are sent by the matching `InnerNetClientPatch` patch (`OnDisconnect` sends `["On Disconnect", playerName]`). The sender records the same `DC_*` action locally: both sides build it with `InnerNetClientPatch.BuildDisconnectAction(rpcId, reason)`.
+  - **Sender check** (`GLRPCProcedure.IsTrustedSender`, called by `HandleRpcPatch` with the receiving `PlayerControl`, i.e. the sender): case `1` is ignored unless its `OwnerId` is `AmongUsClient.Instance.HostId`; cases `2`–`4` are ignored unless `values[1]` is the sender's own `PlayerName`.
   - (additional cases must be documented as they are added — **update this table**).
 
 > Any new RPC ID must be **reserved here** before implementation to prevent collisions.
@@ -651,6 +652,7 @@ GLMod/                                # Repo root
 │   ├── MainMenuManagerPatchTests.cs  # FormatInitError.
 │   ├── MurderPatchTests.cs           # Failed murders (guardian angel protection).
 │   ├── RankServiceTests.cs           # GetRank callback called once.
+│   ├── RpcSenderTests.cs             # RPC 240 sender check (IsTrustedSender).
 │   └── ShownTabTrackerTests.cs       # ShownTabTracker (menu OnShown notifications).
 ├── GLMod.TestHarness/                # E2E test plugin, see §11.5. Never shipped.
 │   ├── GLMod.TestHarness.csproj
