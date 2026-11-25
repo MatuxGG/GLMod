@@ -141,7 +141,7 @@ namespace GLMod.Services.Implementations
 
             string detail = response == null
                 ? "no response"
-                : $"HTTP {response.StatusCode} {PlayerApiResponse.ReadError(response.Content) ?? PlayerApiResponse.Snippet(response.Content, 100)}";
+                : LoginResponse.FailureDetail(response.StatusCode, response.Content);
             Log($"[Login] failed: {detail}");
             SetLoginState(false, "", false, "");
             onComplete?.Invoke(false);
