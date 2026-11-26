@@ -102,6 +102,14 @@ namespace GLMod.Services.Implementations
                 onComplete?.Invoke(errorRank);
                 return;
             }
+            if (rank == null)
+            {
+                // GLJson.Deserialize swallows parse errors and returns null, as does a "null" body
+                log?.Invoke($"[GetRank] Could not deserialize rank for mod={modName}");
+                GLRank errorRank = new GLRank();
+                errorRank.error = "Parse error";
+                rank = errorRank;
+            }
             onComplete?.Invoke(rank);
         }
     }

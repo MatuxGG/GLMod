@@ -651,7 +651,7 @@ GLMod/                                # Repo root
 │   ├── IntegrityServiceTests.cs      # VerifyDll when the dll cannot be read.
 │   ├── MainMenuManagerPatchTests.cs  # FormatInitError.
 │   ├── MurderPatchTests.cs           # Failed murders (guardian angel protection).
-│   ├── RankServiceTests.cs           # GetRank callback called once.
+│   ├── RankServiceTests.cs           # GetRank callback called once; unparsable response ⇒ "Parse error" rank.
 │   ├── RpcSenderTests.cs             # RPC 240 sender check (IsTrustedSender).
 │   └── ShownTabTrackerTests.cs       # ShownTabTracker (menu OnShown notifications).
 ├── GLMod.TestHarness/                # E2E test plugin, see §11.5. Never shipped.
