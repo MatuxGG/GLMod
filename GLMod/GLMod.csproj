@@ -1,8 +1,8 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <TargetFramework>net6.0</TargetFramework>
         <Version>5.11.1</Version>
-        <GameVersion>2026.3.31</GameVersion>
+        <!-- GameVersion (targeted Among Us version) is in ../Directory.Build.props. -->
 
         <Description>GLMod</Description>
         <Authors>Matux</Authors>
@@ -10,8 +10,9 @@
     </PropertyGroup>
 
     <ItemGroup>
-         <Reference Include="..\Among Us\BepInEx\core\*.dll" />
-         <Reference Include="..\Among Us\BepInEx\interop\*.dll" />
+        <PackageReference Include="BepInEx.Unity.IL2CPP" Version="$(BepInExVersion)" PrivateAssets="all" ExcludeAssets="runtime;native" />
+        <PackageReference Include="AmongUs.GameLibs.Steam" Version="$(GameVersion)" PrivateAssets="all" />
+        <PackageReference Include="BepInEx.IL2CPP.MSBuild" Version="$(BepInExMSBuildVersion)" PrivateAssets="all" ExcludeAssets="runtime" />
     </ItemGroup>
     
     <PropertyGroup>
@@ -31,7 +32,8 @@
       <EmbeddedResource Include="Resources\Translations\*.json" LogicalName="GLMod.Resources.Translations.%(Filename)%(Extension)" />
     </ItemGroup>
 	
-    <Target Name="Copy" AfterTargets="Build">
-        <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll" DestinationFolder="../Among Us/BepInEx/plugins/" Condition="'$(Configuration)' == 'Debug'" />	
+    <!-- Local install only (gitignored, absent in CI): nothing to copy when the folder does not exist. -->
+    <Target Name="Copy" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug' And Exists('../Among Us/BepInEx/plugins/')">
+        <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll" DestinationFolder="../Among Us/BepInEx/plugins/" />	
 	</Target>
 </Project>

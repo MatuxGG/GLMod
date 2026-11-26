@@ -15,13 +15,25 @@
         <PackageReference Include="xunit.runner.visualstudio" Version="2.5.0" />
     </ItemGroup>
 
+    <!--
+        Game libraries from NuGet, versions in ../Directory.Build.props. Unlike the plugins, the tests
+        run outside the game: BepInEx and the interop assemblies (plain Among Us enums such as
+        TaskTypes, UnityEngine types) are copied to the output. Except Newtonsoft.Json: the interop
+        one of the game would replace the one of the test runner, which then cannot start.
+    -->
+    <ItemGroup>
+        <PackageReference Include="BepInEx.Unity.IL2CPP" Version="$(BepInExVersion)" />
+        <PackageReference Include="AmongUs.GameLibs.Steam" Version="$(GameVersion)" PrivateAssets="all" />
+        <PackageReference Include="BepInEx.IL2CPP.MSBuild" Version="$(BepInExMSBuildVersion)" PrivateAssets="all" ExcludeAssets="runtime" />
+    </ItemGroup>
+
+    <Target Name="CopyInteropAssemblies" AfterTargets="Build">
+        <Copy SourceFiles="@(_InteropAssemblies)" Condition="'%(Filename)' != 'Newtonsoft.Json'" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    </Target>
+
     <ItemGroup>
         <ProjectReference Include="..\GLMod\GLMod.csproj" />
         <ProjectReference Include="..\GLMod.TestHarness\GLMod.TestHarness.csproj" />
-    </ItemGroup>
-
-    <ItemGroup>
-        <Reference Include="..\Among Us\BepInEx\interop\Assembly-CSharp.dll" />
     </ItemGroup>
 
 </Project>
