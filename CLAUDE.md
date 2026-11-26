@@ -549,12 +549,13 @@ Base: `https://goodloss.fr/api` (production). It can be overridden at startup wi
 
 ### 11.2 CI
 - **GitLab CI** (the reference, §11.3): [.gitlab-ci.yml](.gitlab-ci.yml), on every push, merge request and tag (a branch with an open merge request only gets the merge request pipeline). `secret-scan` (shared template `good-loss/infra/ci-templates`, stage `.pre`), then `test` (`mcr.microsoft.com/dotnet/sdk:6.0`): `dotnet build GLMod.sln` + `dotnet test`, artifact `GLMod.dll` (7 days). NuGet packages and generated interop assemblies are cached (`.cache/`, key = `Directory.Build.props`). The Linux Docker runner `Runner` of gitlab.goodloss.fr must be enabled for the project.
+- Other jobs (§11.6): `e2e` (PC runner, branches `auto/among-us-*` or a web pipeline with `RUN_E2E=1`), `release` (tags `X.Y.Z`, §11.3), `game-update` (scheduled pipeline with `GAME_UPDATE=1`).
 - **GitHub Actions**: [.github/workflows/main.yml](.github/workflows/main.yml) (secret scan + build on push & PR on `main`); it has never run (0 runs as of 2026-11-26).
-- The end-to-end test (§11.5) needs the game: it does not run in CI.
+- The end-to-end test (§11.5) needs the game: it only runs on the PC runner.
 
 ### 11.4 Testing
 - Test framework: xUnit ([GLMod.Tests/GLMod.Tests.csproj](GLMod.Tests/GLMod.Tests.csproj)).
-- Scope: pure logic — entities (`GLGame`, `GLPlayer`, `GLPosition`), enums (`SabotageType`, `GameMapType`), `ServiceManager`, `GameConstants` invariants, `ApiEndpointResolver` (incl. site / recap URLs), `ServerClock`, `ApiService` response bodies (against a local TCP stub server), `MenuService`, `ShownTabTracker`, `GameHistoryList`, `PlayerApiResponse` (on captured preprod responses), `LoginResponse`, `StatFormat`, `PositionSimplifier`, `BackgroundEvents.SabotageForTask` (sabotage task → `SabotageType`, e.g. `RestoreOxy` → O2), and the E2E harness `ScenarioPlan` / `ScenarioVerifier` / `NavGrid` / `PositionAccuracy`. The test project uses the same NuGet game libraries (§1.4) for plain Among Us enums (`TaskTypes`) and copies BepInEx and the generated interop assemblies to its output, except the interop `Newtonsoft.Json.dll`, which would replace the one of the test runner (the test host then cannot start). Anything else that touches IL2CPP / Among Us types stays untestable until further decoupling.
+- Scope: pure logic — entities (`GLGame`, `GLPlayer`, `GLPosition`), enums (`SabotageType`, `GameMapType`), `ServiceManager`, `GameConstants` invariants, `ApiEndpointResolver` (incl. site / recap URLs), `ServerClock`, `ApiService` response bodies (against a local TCP stub server), `MenuService`, `ShownTabTracker`, `GameHistoryList`, `PlayerApiResponse` (on captured preprod responses), `LoginResponse`, `StatFormat`, `PositionSimplifier`, `BackgroundEvents.SabotageForTask` (sabotage task → `SabotageType`, e.g. `RestoreOxy` → O2), and the E2E harness `ScenarioPlan` / `ScenarioVerifier` / `NavGrid` / `PositionAccuracy`. `GameCompatibilityTests` checks the game itself (what a game update breaks without breaking the build): every Harmony patch of GLMod and the harness resolves to one target, the parameters of the patch methods match the original (Harmony injects them by name), and every vanilla `RoleTypes` value but `CrewmateGhost` / `ImpostorGhost` has a `role.<Name>` text. The test project uses the same NuGet game libraries (§1.4) for plain Among Us enums (`TaskTypes`) and copies BepInEx and the generated interop assemblies to its output, except the interop `Newtonsoft.Json.dll`, which would replace the one of the test runner (the test host then cannot start). Anything else that touches IL2CPP / Among Us types stays untestable until further decoupling.
 - Add new tests for any new pure-logic surface. Refactor toward injectable abstractions before adding tests that would otherwise require IL2CPP mocking.
 
 ### 11.5 End-to-end test (4 Among Us instances, online lobby: 2-game session or movement game)
@@ -599,10 +600,26 @@ Base: `https://goodloss.fr/api` (production). It can be overridden at startup wi
 - Friends scenario (`-Scenario Friends`, no played game, region `Beta Ranked EU` by default) — the instances share one Steam account and one cannot be friend with oneself, so the script gets 4 accounts of **preprod** from `app:e2e:friend-accounts` (over SSH through the bastion, the command resets them and only exists in the dev environment; `friend-accounts.json` in the output is deleted at the end of the run), and each instance logs in with its token. A (host) asks B, who accepts; asks C, who refuses (silent, then `recently_refused`); asks D, who refuses everything then blocks (`unavailable` both times). B leaves (A sees it online), opens its own lobby (A sees it in a lobby, can join), appears offline (A sees nothing more), then comes back with the real `Join` action, from its lobby. A starts a game: C sends a request during it (count updated, no notification, `chip-badge-in-game.png`), and B, gone to the menu, sees A in a game without Join. A removes B. Screenshots `friends-room.png`, `friends-request.png`, `notification-request.png`, `friends-join.png` to check by eye. With `-KeepOtherPlugins`, runs with the real Among Us Ranked client.
 - Not covered: disconnections (relaunching clients is too slow), roles, impostor wins by sabotage, shield T1.
 
+### 11.6 Automatic game updates
+Goal: each new Among Us version gives a merge request of a compatible GLMod, fixed, unit-tested and end-to-end tested, with nothing left to do but review, merge and tag.
+
+1. **`game-update` job** ([ci/game-update.sh](ci/game-update.sh)), daily scheduled pipeline on `main` with `GAME_UPDATE=1` (also runnable by hand, `GAME_UPDATE_FORCE_VERSION=<version>` to try it on a given version). When the BepInEx feed has an `AmongUs.GameLibs.Steam` newer than `GameVersion` and no branch `auto/among-us-<version>` exists yet:
+   - bumps `GameVersion` and the GLMod **minor** version in every synchronized place (csproj, `GLMod.Version`, README badge and table, CLAUDE.md);
+   - runs **Claude Code** headless (`claude -p`, prompt [ci/game-update-prompt.md](ci/game-update-prompt.md), `--permission-mode acceptEdits` with an allow list: file edits, `dotnet`, `ilspycmd`, read-only git / shell; `--dangerously-skip-permissions` is refused as root). It gets the old and new interop assemblies to compare and does not commit. It runs with an **empty environment plus a whitelist** (`env -i`), and the files of file-type variables are deleted before: on `main` the job also receives the protected variables of the `good-loss` group (`SSH_PRIVATE_KEY` of the deployments, bastion), which Claude must never see;
+   - builds and tests again itself (the real gate), commits, pushes `auto/among-us-<version>` and opens a merge request with Claude's report (game changes, GLMod changes, risks), the results and a checklist. A build or tests still failing give a **draft** merge request.
+   - Variables: `ANTHROPIC_API_KEY`, `GITLAB_BOT_TOKEN` (project access token, `api` + `write_repository`, Maintainer), optional `CLAUDE_MODEL` (default `opus`), `CLAUDE_MAX_TURNS` (150), `CLAUDE_MAX_BUDGET_USD` (20). Artifacts `.game-update/` (prompt, logs before / after, `claude.json`), 30 days.
+2. **`e2e` job** ([ci/e2e-on-pc.ps1](ci/e2e-on-pc.ps1)) on the **PC runner** (tag `among-us-pc`, protected refs only, installed by [ci/install-pc-runner.ps1](ci/install-pc-runner.ps1): gitlab-runner started at logon by a scheduled task in the session of the user — a Windows service has no desktop for the game windows). Automatic in the push pipeline of `auto/among-us-*` (protected branches); on another protected branch, a web pipeline with `RUN_E2E=1`. It:
+   - fails at once when Among Us is open on the PC (retry later), or when the Steam install does not have the `GameVersion` of the branch;
+   - brings the dev copy (`GLMOD_AMONG_US_DIR`, the folder with BepInEx) to that version by copying the game files of the Steam install (`GLMOD_STEAM_AMONG_US_DIR`), then starts it once alone so BepInEx regenerates its interop;
+   - **stops when the bitness of the game and of the BepInEx of the dev copy differ** (32 / 64-bit): installing another BepInEx stays manual, like any BepInEx or Unity upgrade;
+   - runs `run-e2e.ps1` Session then Movement through a junction `Among Us` → dev copy in the checkout, then puts back the `GLMod.dll` the dev copy had. Outputs as artifacts (30 days).
+3. **Review and merge** by hand; then the tag `X.Y.Z` on `main` publishes the pre-release (§11.3).
+
+Not automated, by decision: promoting a release to latest, BepInEx / Unity / bitness upgrades. The community publishes `AmongUs.GameLibs.Steam` a few days after a game update: the job just waits for it.
+
 ### 11.3 Release
-- Build driven by [build.cake](build.cake) (Cake).
-- Version is derived from the Git tag (`refs/tags/X.Y.Z`) or a CI suffix.
-- Iterates over `GamePlatform = Steam | Itch` (multi-build).
+- **`release` job** ([ci/github-release.sh](ci/github-release.sh)) on a tag `X.Y.Z` (protected tags `*.*.*`): checks that the tag equals the csproj version, `GLMod.Version` and the README badge, waits for the GitLab push mirror to bring the tag to GitHub, and creates the GitHub release as a **pre-release** with the `GLMod.dll` built and tested by the `test` job of the tag pipeline. Release notes = message of the annotated tag (`git tag -a`), otherwise the commit subjects since the previous tag. Variable `GITHUB_RELEASE_TOKEN` (fine-grained token of `MatuxGG/GLMod`, Contents: read and write). Promoting the pre-release to latest is manual (goodloss.fr links `releases/latest`; older Among Us Ranked clients compare GLMod's hash with `checksum_glmod`).
+- Legacy: [build.cake](build.cake) (Cake), Release build per `GamePlatform = Steam | Itch`, version from the Git tag (`refs/tags/X.Y.Z`) or a CI suffix. Not what ships: releases carry the Debug `GLMod.dll`.
 - **Two remotes, kept synchronized**: GitHub (`origin`, public, releases) and GitLab (`gitlab`, Bughunt fixes land there). Every branch and tag must be on both, never pushed with force. GitLab has a push mirror to GitHub (keep divergent refs on: a ref that diverged on GitHub is skipped and shown as an error of the mirror, not overwritten), so **GitLab is the reference**: do not commit directly on GitHub. Deleting a branch or tag on GitLab does not delete it on GitHub.
 
 ---
@@ -618,6 +635,12 @@ GLMod/                                # Repo root
 ├── build.cake                        # Multi-platform release build script.
 ├── Directory.Build.props             # GameVersion (Among Us = AmongUs.GameLibs.Steam version), BepInEx versions.
 ├── nuget.config                      # nuget.org + nuget.bepinex.dev (game libraries, §1.4).
+├── ci/                               # Scripts of the GitLab jobs (§11.3, §11.6).
+│   ├── game-update.sh                # Daily job: new Among Us version -> branch, bumps, Claude Code, merge request.
+│   ├── game-update-prompt.md         # Instructions given to Claude Code by that job.
+│   ├── e2e-on-pc.ps1                 # e2e job on the PC runner (game version / bitness checks, run-e2e.ps1).
+│   ├── install-pc-runner.ps1         # Installs that runner (gitlab-runner, logon task).
+│   └── github-release.sh             # release job: GitHub pre-release of a tag.
 ├── CLAUDE.md                         # ← THIS FILE. Living project spec.
 ├── GLMod.sln                         # Visual Studio solution (GLMod, GLMod.Tests, GLMod.TestHarness).
 ├── LICENSE                           # GPLv3.
@@ -649,6 +672,7 @@ GLMod/                                # Repo root
 │   ├── RankedModTests.cs             # RankedMod (theme selection).
 │   ├── TranslationTests.cs           # TranslationTable, GameLanguage, embedded translation files.
 │   ├── ScenarioTests.cs              # ScenarioPlan / ScenarioVerifier (E2E harness logic).
+│   ├── GameCompatibilityTests.cs     # Harmony patch targets / parameters and vanilla role texts against the game libraries.
 │   ├── ServerClockTests.cs
 │   ├── ServiceManagerTests.cs
 │   ├── BackgroundEventsTests.cs      # BackgroundEvents.SabotageForTask.
@@ -955,6 +979,7 @@ For every change to the project:
 - **`MonoBehaviour` messages (`Update`, `OnGUI`)**: attach the component with `BasePlugin.AddComponent<T>()` (BepInEx manager object). A component added in `Load()` to our own `new GameObject` + `DontDestroyOnLoad` never received `Update` / `OnGUI` (coroutines started on such an object do work, see `CoroutineRunner`).
 - **Global Among Us type names**: Assembly-CSharp types live in the global namespace and win over `using` imports (e.g. Among Us's `AccountTab` hid `GLMod.Menu.AccountTab`). Give GLMod types distinctive names (`*MenuTab`).
 - **Among Us Ranked imposes its region**: its `Server.UpdateRegions` sets the single region `Ranked EU` (`impranked.goodloss.fr`, hard-coded) each time the `MainMenu` scene loads, also after leaving a game. Anything targeting another server must select its region again after that (`MainMenuManager.Start` is late enough) and before each connection.
+- **Among Us is 64-bit on Steam since 2026.9.29 at the latest** (`UnityCrashHandler64.exe`; 2026.3.31 was x86): BepInEx must be the build of the same bitness as the game (`winhttp.dll` of doorstop). A dev copy or a player install with an x86 BepInEx does not load mods on an x64 game. `ci/e2e-on-pc.ps1` compares the PE machine of `Among Us.exe` and `winhttp.dll`.
 - **Old Steam SDK in Among Us**: the bundled `steam_api.dll` exposes `SteamUser021` — `GetAuthSessionTicket` exists, `GetAuthTicketForWebApi` does not. Steam's Web API still validates `GetAuthSessionTicket` tickets for the Among Us app id (checked 2026-10-19, also tampered / cancelled / other-app tickets refused). A ticket is usable about a second after its creation; the login retries once on "Invalid ticket".
 - **Auto-generated `Resources.Designer.cs`**: regenerated by Visual Studio in the developer's UI culture and is the only file allowed to contain non-English content. Do not hand-edit; regenerate from a machine with an English UI if needed.
 
