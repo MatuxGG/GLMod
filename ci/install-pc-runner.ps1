@@ -26,6 +26,8 @@ param(
     [switch]$Uninstall
 )
 $ErrorActionPreference = 'Stop'
+# The progress bar of Invoke-WebRequest makes Windows PowerShell 5.1 download very slowly
+$ProgressPreference = 'SilentlyContinue'
 
 $runnerVersion = 'v19.6.1'   # same version as the Linux runner of gitlab.goodloss.fr
 $runnerSha256 = 'b2242c63e58380a630b45e302cb78f702567560f6c9bc0f0e722e8f1f59ff3cf'
@@ -33,10 +35,19 @@ $taskName = 'GLMod GitLab runner (e2e)'
 $exe = Join-Path $InstallDir 'gitlab-runner.exe'
 $config = Join-Path $InstallDir 'config.toml'
 
+# gitlab-runner logs to stderr, which Windows PowerShell turns into errors under 'Stop': run it under
+# 'Continue' and judge it by its exit code.
+function Invoke-GitLabRunner {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { & $exe @args 2>&1 | ForEach-Object { "$_" } | Out-Host; return $LASTEXITCODE }
+    finally { $ErrorActionPreference = $previous }
+}
+
 if ($Uninstall) {
     Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
     Get-Process gitlab-runner -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force
-    if (Test-Path $exe) { & $exe unregister --config $config --all-runners 2>&1 | Out-Host }
+    if (Test-Path $exe) { Invoke-GitLabRunner unregister --config $config --all-runners | Out-Null }
     Remove-Item $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
     Write-Host 'Runner removed (delete it on GitLab too: Settings > CI/CD > Runners).'
     return
@@ -65,12 +76,12 @@ Invoke-WebRequest "https://gitlab-runner-downloads.s3.amazonaws.com/$runnerVersi
 if ((Get-FileHash $download -Algorithm SHA256).Hash -ne $runnerSha256) { Remove-Item $download; throw 'gitlab-runner download: SHA-256 mismatch' }
 Move-Item $download $exe -Force
 
-if (Test-Path $config) { & $exe unregister --config $config --all-runners 2>&1 | Out-Host }
-& $exe register --non-interactive --config $config `
+if (Test-Path $config) { Invoke-GitLabRunner unregister --config $config --all-runners | Out-Null }
+$code = Invoke-GitLabRunner register --non-interactive --config $config `
     --url $GitLabUrl --token $RunnerToken `
     --executor shell --shell powershell --builds-dir $BuildsDir `
-    --env "GLMOD_AMONG_US_DIR=$AmongUsDir" --env "GLMOD_STEAM_AMONG_US_DIR=$SteamAmongUsDir" 2>&1 | Out-Host
-if ($LASTEXITCODE -ne 0) { throw "gitlab-runner register failed ($LASTEXITCODE)" }
+    --env "GLMOD_AMONG_US_DIR=$AmongUsDir" --env "GLMOD_STEAM_AMONG_US_DIR=$SteamAmongUsDir"
+if ($code -ne 0) { throw "gitlab-runner register failed ($code)" }
 
 # At logon, in the session of the user, hidden console, never stopped by the task scheduler.
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -Command `"& '$exe' run --config '$config' --working-directory '$InstallDir'`""
