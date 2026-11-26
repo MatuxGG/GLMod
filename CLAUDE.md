@@ -548,7 +548,7 @@ Base: `https://goodloss.fr/api` (production). It can be overridden at startup wi
 - After a change of `BepInExVersion` / `BepInExMSBuildVersion`, run `dotnet build-server shutdown`: a running MSBuild server keeps the interop generator it loaded first.
 
 ### 11.2 CI
-- **GitLab CI** (the reference, §11.3): [.gitlab-ci.yml](.gitlab-ci.yml), on every push, merge request and tag. `secret-scan` (shared template `good-loss/infra/ci-templates`, stage `.pre`), then `test` (`mcr.microsoft.com/dotnet/sdk:6.0`): `dotnet build GLMod.sln` + `dotnet test`, artifact `GLMod.dll` (7 days). NuGet packages and generated interop assemblies are cached (`.cache/`, key = `Directory.Build.props`). The Linux Docker runner `Runner` of gitlab.goodloss.fr must be enabled for the project.
+- **GitLab CI** (the reference, §11.3): [.gitlab-ci.yml](.gitlab-ci.yml), on every push, merge request and tag (a branch with an open merge request only gets the merge request pipeline). `secret-scan` (shared template `good-loss/infra/ci-templates`, stage `.pre`), then `test` (`mcr.microsoft.com/dotnet/sdk:6.0`): `dotnet build GLMod.sln` + `dotnet test`, artifact `GLMod.dll` (7 days). NuGet packages and generated interop assemblies are cached (`.cache/`, key = `Directory.Build.props`). The Linux Docker runner `Runner` of gitlab.goodloss.fr must be enabled for the project.
 - **GitHub Actions**: [.github/workflows/main.yml](.github/workflows/main.yml) (secret scan + build on push & PR on `main`); it has never run (0 runs as of 2026-11-26).
 - The end-to-end test (§11.5) needs the game: it does not run in CI.
 

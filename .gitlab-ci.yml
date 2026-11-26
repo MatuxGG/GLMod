@@ -4,6 +4,16 @@
 # no Among Us install is needed. The end-to-end test (GLMod.TestHarness/run-e2e.ps1) needs the game and
 # 4 instances: it runs on a PC, not here (CLAUDE.md §11.5).
 
+# One pipeline per push: a branch with an open merge request only gets the merge request pipeline
+# (the runner is shared with the other Good Loss projects).
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - if: '$CI_COMMIT_BRANCH'
+    - if: '$CI_COMMIT_TAG'
+
 include:
   - project: good-loss/infra/ci-templates
     ref: main
