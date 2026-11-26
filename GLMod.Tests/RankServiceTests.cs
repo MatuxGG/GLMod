@@ -48,5 +48,25 @@ namespace GLMod.Tests
             Assert.Null(only.error);
             Assert.Empty(logs);
         }
+
+        /// <summary>
+        /// Bughunt k0064: GLJson.Deserialize swallows parse errors and returns null (and a "null"
+        /// body deserializes to null), so the "Parse error" catch was never reached and onComplete
+        /// got a null rank. Only the "null" body is used here: an invalid body makes GLJson call
+        /// GLMod.log, which touches game types that are not available under xUnit.
+        /// </summary>
+        [Fact]
+        public void CompleteRank_NullResponse_GivesParseErrorRank_k0064()
+        {
+            var ranks = new List<GLRank>();
+            var logs = new List<string>();
+
+            RankService.CompleteRank("null", "mod", logs.Add, rank => ranks.Add(rank));
+
+            GLRank only = Assert.Single(ranks);
+            Assert.NotNull(only);
+            Assert.Equal("Parse error", only.error);
+            Assert.Single(logs);
+        }
     }
 }
