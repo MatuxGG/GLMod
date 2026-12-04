@@ -63,39 +63,45 @@ When you are logged in, GLMod also tells Good Loss where you are, about every 15
 |--------------------|-----------------|
 | 2026.9.29          | [Release](https://github.com/MatuxGG/GLMod/releases/latest)
 
+Each release holds a single file, `GLMod.dll` ([direct link to the latest one](https://github.com/MatuxGG/GLMod/releases/latest/download/GLMod.dll)). A new GLMod is released after each Among Us update; an older GLMod does not work on a newer game.
+
 # Installation
 
 Currently, GLMod uses your Steam account to collect your data: Steam proves your Steam ID to Good Loss with a session ticket, so nobody else can log in as you.
-Therefore, it's only available with Steam version of Among Us.
+Therefore, it's only available with Steam version of Among Us, and **Steam must be running** when you play.
 There is no support for any other platform.
 
-## Installation for Vanilla on Windows & Steam
-1. Download the zip file from the releases for your game version (see above).
-2. Find the folder of your game. In Steam, you can right click on the game in your library, a menu will appear. Then, click on Properties > local data > browse.
-3. Go to the parent folder named common and make a copy of your Among Us game folder. Then, rename it as you want (for example, "Among Us - GLMod") and move it wherever you want on same drive.
-4. Now unzip the files from the .zip into the folder you just copied.
-5. Run the game by starting Among Us.exe from this folder (the first launch might take a while).
+GLMod is a [BepInEx](https://github.com/BepInEx/BepInEx) plugin. Among Us is a **64-bit** game: it needs the 64-bit IL2CPP build of BepInEx 6, [BepInEx-Unity.IL2CPP-win-x64 6.0.0-be.738](https://builds.bepinex.dev/projects/bepinex_be/738/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.738%2Baf0cba7.zip) or newer. The 32-bit (x86) build does not load any mod.
 
-Not working? You might want to install the dependency [vc_redist](https://aka.ms/vs/16/release/vc_redist.x86.exe)
+## Installation for Vanilla on Windows & Steam
+1. Find the folder of your game. In Steam, right click on the game in your library, then Properties > Installed files > Browse.
+2. Go to the parent folder named `common` and make a copy of your Among Us game folder. Rename it as you want (for example, "Among Us - GLMod"), on the same drive.
+3. Unzip [BepInEx](https://builds.bepinex.dev/projects/bepinex_be/738/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.738%2Baf0cba7.zip) into this copy: `winhttp.dll` and the `BepInEx` folder must end up next to `Among Us.exe`.
+4. Run `Among Us.exe` from the copy once and close the game when the main menu shows (the first launch takes a while: BepInEx prepares the game).
+5. Put the downloaded `GLMod.dll` in the `BepInEx/plugins` folder of the copy.
+6. Start Steam, then run `Among Us.exe` from the copy. The "GOOD LOSS" tab at the bottom of the screen (F2) shows that GLMod is loaded and whether you are connected.
+
+Not working? You might want to install the dependency [vc_redist](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+
+When Among Us is updated, Steam only updates its own folder: copy the new game files over your copy (the BepInEx files stay) and replace `GLMod.dll` with the new release.
 
 ## Installation for Vanilla on Linux & Steam
-1. Download the zip file from the releases for your game version (see above).
-2. Install Among Us via Steam
-3. Extract the zip file into "~/.steam/steam/steamapps/common/Among Us".
-3. Enable winhttp.dll via the proton winecfg (https://docs.bepinex.dev/articles/advanced/proton_wine.html)
-4. Launch the game via Steam
+1. Install Among Us via Steam.
+2. Unzip [BepInEx](https://builds.bepinex.dev/projects/bepinex_be/738/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.738%2Baf0cba7.zip) (the Windows build: the game runs through Proton) into "~/.steam/steam/steamapps/common/Among Us".
+3. Enable winhttp.dll via the Proton winecfg (https://docs.bepinex.dev/articles/advanced/proton_wine.html), or set the launch options of the game in Steam to `WINEDLLOVERRIDES="winhttp=n,b" %command%`.
+4. Launch the game via Steam once, then put the downloaded `GLMod.dll` in `BepInEx/plugins`.
+5. Launch the game via Steam.
 
 ## Combining GLMod with another mod
-GLMod is a mod that can be combined with any other mod. It is designed to be as simple as possible to use and to be as flexible as possible. It is also designed to be as lightweight as possible to avoid any performance issues.
-If you want to combine GLMod with another mod, you can do it by following the instructions below.
+GLMod can be combined with any other BepInEx IL2CPP mod for the same Among Us version. It is designed to be simple, flexible and lightweight.
 
 1. Download and install the mod you want following its instructions.
-2. Download the dll file from the releases for your game version (see above).
-3. In the folder of the mod, go to BepInEx/plugins and add the GLMod.dll file.
-4. In the folder of the mod again, go to BepInEx/config and add a file called MODNAME.mm where MODNAME is the name of the other mod used.
+2. Download `GLMod.dll` from the releases (see above).
+3. In the folder of the mod, go to `BepInEx/plugins` and add the `GLMod.dll` file.
+4. In the folder of the mod again, go to `BepInEx/config` and add an empty file called `MODNAME.glmod`, where MODNAME is the name of the other mod: your games are recorded under this name (otherwise "Vanilla").
 
 Note that only vanilla actions and roles will be recorded. If you want to record custom actions and roles, you will have to modify the other mod to use GLMod functions.
-If you're a mod developper, see the "Integration with other mods" section below.
+If you're a mod developer, see the section below.
 
 # Integrate GLMod to your own mod
 
@@ -103,12 +109,10 @@ See [dev](docs/dev.MD).
 
 # Contributing
 
-If you want to contribute to the project, you need to install this repository on your computer. Here is how to do it:
-1. Clone the repository.
-2. In Among Us folder, make a copy of the Vanilla Among Us folder content.
-3. Install BepInEx in the copied folder by downloading the zip file from the releases for your game version (see above).
-4. Open the project in Visual Studio.
-5. You can start contributing and testing your changes.
+The game libraries GLMod compiles against come from NuGet: building does not need the game.
+1. Clone the repository and run `dotnet build` (.NET 6 SDK; Visual Studio 2022 works too) and `dotnet test GLMod.Tests/GLMod.Tests.csproj`.
+2. To try your changes in game, make a copy of the Vanilla Among Us folder in a folder named `Among Us` at the root of the repository (it is ignored by Git) and install BepInEx in it (see above). A Debug build copies `GLMod.dll` into its `BepInEx/plugins` folder.
+3. The end-to-end test runs 4 instances of the game in one online lobby: see `GLMod.TestHarness/run-e2e.ps1` and `CLAUDE.md`.
 
 # License
 

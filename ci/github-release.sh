@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Job `release` (tag X.Y.Z, CLAUDE.md §11.3): publishes the GitHub release of the tag as a **pre-release**,
-# with the GLMod.dll built and tested by the `test` job of the same pipeline. Promoting it to "latest"
-# stays a manual decision (goodloss.fr links releases/latest; older Among Us Ranked clients compare the
-# hash of GLMod with checksum_glmod).
+# Job `release` (tag X.Y.Z, CLAUDE.md §11.3): publishes the GitHub release of the tag as the **latest release**
+# (not a pre-release), with the GLMod.dll built and tested by the `test` job of the same pipeline. goodloss.fr
+# and the README link releases/latest: players get it at once. After a game update the previous GLMod does not
+# work on the new game anyway.
 #
 # Release notes: the message of the annotated tag (git tag -a X.Y.Z), otherwise the commit subjects since
 # the previous tag. Variable (masked, protected; tags X.Y.Z are protected): GITHUB_RELEASE_TOKEN,
@@ -46,11 +46,11 @@ if [ -z "$(echo "$notes" | tr -d '[:space:]')" ] || [ "$(git cat-file -t "$TAG")
 fi
 
 release=$(jq -n --arg tag "$TAG" --arg body "$notes" \
-    '{tag_name: $tag, name: $tag, body: $body, draft: false, prerelease: true}' \
+    '{tag_name: $tag, name: $tag, body: $body, draft: false, prerelease: false, make_latest: "true"}' \
     | gh -X POST "https://api.github.com/repos/$REPO/releases" --data @-)
 id=$(echo "$release" | jq -r '.id')
 url=$(echo "$release" | jq -r '.html_url')
 
 gh -X POST -H "Content-Type: application/octet-stream" --data-binary @"$DLL" \
     "https://uploads.github.com/repos/$REPO/releases/$id/assets?name=GLMod.dll" | jq -r '"Asset: " + .browser_download_url'
-log "Pre-release published: $url (promote it to latest on GitHub when ready)."
+log "Release published as latest: $url"

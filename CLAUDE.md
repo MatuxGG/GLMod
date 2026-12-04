@@ -614,12 +614,12 @@ Goal: each new Among Us version gives a merge request of a compatible GLMod, fix
    - brings the dev copy (`GLMOD_AMONG_US_DIR`, the folder with BepInEx) to that version by copying the game files of the Steam install (`GLMOD_STEAM_AMONG_US_DIR`), then starts it once alone so BepInEx regenerates its interop;
    - **stops when the bitness of the game and of the BepInEx of the dev copy differ** (32 / 64-bit): installing another BepInEx stays manual, like any BepInEx or Unity upgrade;
    - runs `run-e2e.ps1` Session then Movement through a junction `Among Us` → dev copy in the checkout, then puts back the `GLMod.dll` the dev copy had. Outputs as artifacts (30 days).
-3. **Review and merge** by hand; then the tag `X.Y.Z` on `main` publishes the pre-release (§11.3).
+3. **Review and merge** by hand; then the tag `X.Y.Z` on `main` publishes the release, as latest (§11.3).
 
-Not automated, by decision: promoting a release to latest, BepInEx / Unity / bitness upgrades. The community publishes `AmongUs.GameLibs.Steam` a few days after a game update: the job just waits for it.
+Not automated, by decision: BepInEx / Unity / bitness upgrades (the README tells players which BepInEx to install: Claude updates it when the job sees such a change, a human checks it). The community publishes `AmongUs.GameLibs.Steam` a few days after a game update: the job just waits for it.
 
 ### 11.3 Release
-- **`release` job** ([ci/github-release.sh](ci/github-release.sh)) on a tag `X.Y.Z` (protected tags `*.*.*`): checks that the tag equals the csproj version, `GLMod.Version` and the README badge, waits for the GitLab push mirror to bring the tag to GitHub, and creates the GitHub release as a **pre-release** with the `GLMod.dll` built and tested by the `test` job of the tag pipeline. Release notes = message of the annotated tag (`git tag -a`), otherwise the commit subjects since the previous tag. Variable `GITHUB_RELEASE_TOKEN` (fine-grained token of `MatuxGG/GLMod`, Contents: read and write). Promoting the pre-release to latest is manual (goodloss.fr links `releases/latest`; older Among Us Ranked clients compare GLMod's hash with `checksum_glmod`).
+- **`release` job** ([ci/github-release.sh](ci/github-release.sh)) on a tag `X.Y.Z` (protected tags `*.*.*`): checks that the tag equals the csproj version, `GLMod.Version` and the README badge, waits for the GitLab push mirror to bring the tag to GitHub, and creates the GitHub release as the **latest release** (not a pre-release, user decision 2026-12-05) with the `GLMod.dll` built and tested by the `test` job of the tag pipeline. Release notes = message of the annotated tag (`git tag -a`), otherwise the commit subjects since the previous tag. Variable `GITHUB_RELEASE_TOKEN` (fine-grained token of `MatuxGG/GLMod`, Contents: read and write). goodloss.fr and the README link `releases/latest`, so players get it at once (older Among Us Ranked clients compare GLMod's hash with `checksum_glmod`, §3.6). Tag only a version tested in game (§11.5); the README of the tagged commit must be up to date (install instructions, Among Us version of the Downloads table).
 - Legacy: [build.cake](build.cake) (Cake), Release build per `GamePlatform = Steam | Itch`, version from the Git tag (`refs/tags/X.Y.Z`) or a CI suffix. Not what ships: releases carry the Debug `GLMod.dll`.
 - **Two remotes, kept synchronized**: GitHub (`origin`, public, releases) and GitLab (`gitlab`, Bughunt fixes land there). Every branch and tag must be on both, never pushed with force. GitLab has a push mirror to GitHub (keep divergent refs on: a ref that diverged on GitHub is skipped and shown as an error of the mirror, not overwritten), so **GitLab is the reference**: do not commit directly on GitHub. Deleting a branch or tag on GitLab does not delete it on GitHub.
 
@@ -641,7 +641,7 @@ GLMod/                                # Repo root
 │   ├── game-update-prompt.md         # Instructions given to Claude Code by that job.
 │   ├── e2e-on-pc.ps1                 # e2e job on the PC runner (game version / bitness checks, run-e2e.ps1).
 │   ├── install-pc-runner.ps1         # Installs that runner (gitlab-runner, logon task).
-│   └── github-release.sh             # release job: GitHub pre-release of a tag.
+│   └── github-release.sh             # release job: GitHub release (latest) of a tag.
 ├── CLAUDE.md                         # ← THIS FILE. Living project spec.
 ├── GLMod.sln                         # Visual Studio solution (GLMod, GLMod.Tests, GLMod.TestHarness).
 ├── LICENSE                           # GPLv3.
