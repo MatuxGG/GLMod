@@ -112,14 +112,18 @@ try {
     $script = Join-Path $repo 'GLMod.TestHarness\run-e2e.ps1'
     foreach ($scenario in 'Session', 'Movement') {
         Write-Step "End-to-end scenario $scenario"
-        $noBuild = if ($scenario -eq 'Session') { @() } else { @('-NoBuild') }
-        & powershell -NoProfile -ExecutionPolicy Bypass -File $script -Scenario $scenario @noBuild
+        # One argument array: splatting a one-item array returned by `if` (unrolled to a string) breaks
+        # the binding of run-e2e.ps1 ("the value of the argument name is not valid").
+        $runArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script, '-Scenario', $scenario)
+        if ($scenario -ne 'Session') { $runArgs += '-NoBuild' }
+        & powershell @runArgs
         if ($LASTEXITCODE -ne 0) { $failed += $scenario }
     }
 }
 finally {
-    if (Test-Path $backup) { Move-Item $backup $installed -Force }
-    (Get-Item $link).Delete()
+    # Copy then delete: Move-Item -Force refuses to replace the GLMod.dll the run left there.
+    if (Test-Path $backup) { Copy-Item $backup $installed -Force; Remove-Item $backup -Force }
+    (Get-Item $link -Force).Delete()   # the link only, never the dev copy
 }
 
 if ($failed.Count -gt 0) { throw "End-to-end scenario(s) failed: $($failed -join ', ') (outputs in the job artifacts)" }

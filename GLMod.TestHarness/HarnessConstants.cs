@@ -15,8 +15,9 @@ namespace GLMod.TestHarness
         public const string ENV_REGION = "GLMOD_TEST_REGION";
         public const string ENV_PLAY_BETA = "GLMOD_PLAY_BETA";
 
-        // Server region selected by every instance (a custom one: official servers are refused)
-        public const string DEFAULT_REGION = "Ranked EU";
+        // Server region selected by every instance (a custom one: official servers are refused). The beta server:
+        // Ranked EU is the server of the players and stays frozen (its Impostor may refuse a newer game).
+        public const string DEFAULT_REGION = BETA_REGION;
 
         // Beta server of GLPlugin, not in the regions of the game: the harness builds its region
         public const string BETA_REGION = "Beta Ranked EU";
