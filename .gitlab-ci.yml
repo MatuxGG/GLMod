@@ -20,10 +20,18 @@ workflow:
     - if: '$CI_COMMIT_BRANCH'
     - if: '$CI_COMMIT_TAG'
 
+# The pipelines of the game update bot (project access token, pushes auto/among-us-* and opens the
+# merge request) belong to its bot user, which GitLab does not let into another project: it cannot read
+# the private ci-templates, and including them fails the whole pipeline. They run without the secret
+# scan, which still runs on every other pipeline, main included once merged.
 include:
   - project: good-loss/infra/ci-templates
     ref: main
     file: secret-scan.yml
+    rules:
+      - if: '$GITLAB_USER_LOGIN =~ /^project_\d+_bot/'
+        when: never
+      - when: always
 
 stages:
   - test
@@ -121,6 +129,8 @@ game-update:
   extends: .dotnet
   stage: update
   timeout: 2h
+  # No artifacts of the earlier jobs (gitleaks reports) in the folder the bot commits.
+  dependencies: []
   rules:
     - if: '$GAME_UPDATE == "1" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && ($CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api")'
   # The bot pushes its own branch: no shallow clone (the push would be refused).
