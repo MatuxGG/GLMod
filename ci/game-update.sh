@@ -167,8 +167,9 @@ title="Among Us $latest: GLMod $new_mod"
     echo "- [ ] End-to-end test: job \`e2e\` of the branch pipeline (PC runner), or \`GLMod.TestHarness/run-e2e.ps1\` by hand."
     echo "- [ ] Changes reviewed (CLAUDE.md updated where needed)."
     echo "- [ ] BepInEx: does this game version need a new BepInEx (Unity version, 32/64-bit)? Manual case, CLAUDE.md §11.6."
+    echo "- [ ] README: Installation section right for this game version (BepInEx build to install)."
     echo
-    echo "After the merge: tag \`$new_mod\` on main, the \`release\` job publishes the GitHub pre-release."
+    echo "After the merge: tag \`$new_mod\` on main, the \`release\` job publishes the GitHub release as **latest** (players get it at once)."
 } >"$WORK/mr.md"
 
 jq -n --arg source "$branch" --arg target "$CI_DEFAULT_BRANCH" --arg title "$title" --rawfile description "$WORK/mr.md" \

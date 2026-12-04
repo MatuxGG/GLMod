@@ -15,6 +15,7 @@ Make GLMod work on Among Us `{{NEW_VERSION}}` with the smallest correct changes:
 2. For each API the game removed or changed, find what replaced it in the new interop and adapt GLMod so it **records the same data as before** (votes, kills, tasks, roles, positions…, CLAUDE.md §14). Do not just delete a feature to make it compile; if something cannot be kept, say so clearly in your answer.
 3. New vanilla roles: add `role.<Name>` with the official English name to `GLMod/Resources/Translations/en.json`, and to `fr.json` only when you know the official French name (§3.12). If a role needs specific recording (team, actions, like the existing roles in `VanillaEvents.cs`), add it when the pattern is clear, otherwise list it under the risks.
 4. Look for other changes of the game in the types GLMod patches or calls (`GLMod/EventPatch/`, `GLMod/Class/VanillaEvents.cs`, `BackgroundEvents.cs`, `PositionRecorder.cs`, the harness `GLMod.TestHarness/`): changed signatures, new overloads, behaviour visible in the decompiled code. The end-to-end test harness must keep building too.
+5. `README.md` is published with the release (CLAUDE.md §11.3): if what a player must install changes (BepInEx build or version, 32 / 64-bit, dependencies), update its Installation section and say so in your answer. The job already bumped its version badge and the Among Us version of its Downloads table.
 
 ## Rules
 
