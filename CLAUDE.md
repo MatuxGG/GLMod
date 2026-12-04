@@ -59,7 +59,7 @@ GLMod is an **open source mod for Among Us** that collects match data and upload
 ### 1.3 Supported platforms
 - **Game OS**: Windows and Linux (via Proton/Wine).
 - **Platform**: **Steam only** (identification is based on `SteamID`). No other platform (Epic, mobile, console) is supported.
-- **Targeted Among Us version**: see `<GameVersion>` in [GLMod/GLMod.csproj](GLMod/GLMod.csproj) (currently `2026.3.31`). The README documents the downloadable release version (must be synchronized with every release).
+- **Targeted Among Us version**: see `<GameVersion>` in [Directory.Build.props](Directory.Build.props) (currently `2026.3.31`; it is also the version of the `AmongUs.GameLibs.Steam` package, §1.4). The README documents the downloadable release version (must be synchronized with every release).
 - **Runtime**: .NET 6.0 (`net6.0`).
 
 ### 1.4 Main runtime dependencies
@@ -71,11 +71,14 @@ GLMod is an **open source mod for Among Us** that collects match data and upload
 - **UnityEngine** — Coroutines, GameObjects, MonoBehaviour.
 - **System.Text.Json** — Serialization / deserialization of API payloads.
 
-The required DLLs are referenced via wildcard in the csproj:
+The game and BepInEx DLLs come from **NuGet** (feed `nuget.bepinex.dev`, [nuget.config](nuget.config)), versions in [Directory.Build.props](Directory.Build.props), shared by GLMod, GLMod.Tests and GLMod.TestHarness. **No Among Us install is needed to build** (CI, automatic game updates):
 ```xml
-<Reference Include="..\Among Us\BepInEx\core\*.dll" />
-<Reference Include="..\Among Us\BepInEx\interop\*.dll" />
+<PackageReference Include="BepInEx.Unity.IL2CPP" Version="$(BepInExVersion)" PrivateAssets="all" ExcludeAssets="runtime;native" />
+<PackageReference Include="AmongUs.GameLibs.Steam" Version="$(GameVersion)" PrivateAssets="all" />
+<PackageReference Include="BepInEx.IL2CPP.MSBuild" Version="$(BepInExMSBuildVersion)" PrivateAssets="all" ExcludeAssets="runtime" />
 ```
+- `AmongUs.GameLibs.Steam` (one version per Among Us release, published by the BepInEx community a few days after the game update) only holds the "dummy" assemblies of the game; `BepInEx.IL2CPP.MSBuild` generates the interop assemblies from them at build time (about a minute the first time, then cached in `ApplicationData/.bepinex/game-libs`, i.e. `%APPDATA%\.bepinex` on Windows).
+- `BepInExVersion` is **`6.0.0-be.735` for compilation only**: the generator of `BepInEx.IL2CPP.MSBuild 2.1.0-rc.1` (the last release) supports Il2CppInterop 1.4.x, and be.738 brings Il2CppInterop 1.5.0 (`TypeLoadException: CecilMetadataAccess`). The game runs the BepInEx installed by the player (be.738 or newer), like the other Among Us mods (Reactor, MiraAPI). Checked on 5.11.1: the DLLs built this way reference exactly the same assemblies, types, members and signatures as the ones built on the local be.738 interop.
 
 ---
 
@@ -540,17 +543,18 @@ Base: `https://goodloss.fr/api` (production). It can be overridden at startup wi
 - **SDK**: .NET 6.0.
 - `dotnet build --configuration Debug` at the repo root.
 - `dotnet test GLMod.Tests/GLMod.Tests.csproj --configuration Debug` to run the unit-test suite.
-- An `AfterTargets="Build"` step copies `GLMod.dll` to `Among Us/BepInEx/plugins/` (Debug only) — see [GLMod/GLMod.csproj](GLMod/GLMod.csproj).
+- An `AfterTargets="Build"` step copies `GLMod.dll` to `Among Us/BepInEx/plugins/` (Debug only, and only when that folder exists) — see [GLMod/GLMod.csproj](GLMod/GLMod.csproj).
+- The local `Among Us/` install is not needed to build (§1.4), only to play and for the end-to-end test (§11.5).
+- After a change of `BepInExVersion` / `BepInExMSBuildVersion`, run `dotnet build-server shutdown`: a running MSBuild server keeps the interop generator it loaded first.
 
 ### 11.2 CI
-- **GitHub Actions**: [.github/workflows/main.yml](.github/workflows/main.yml).
-- Trigger: push & PR on `main`.
-- Single job: `dotnet restore` + `dotnet build --configuration Debug`.
-- Unit tests (xUnit, in [GLMod.Tests/](GLMod.Tests/)) are runnable locally; the CI workflow does not invoke `dotnet test` yet.
+- **GitLab CI** (the reference, §11.3): [.gitlab-ci.yml](.gitlab-ci.yml), on every push, merge request and tag (a branch with an open merge request only gets the merge request pipeline). `secret-scan` (shared template `good-loss/infra/ci-templates`, stage `.pre`), then `test` (`mcr.microsoft.com/dotnet/sdk:6.0`): `dotnet build GLMod.sln` + `dotnet test`, artifact `GLMod.dll` (7 days). NuGet packages and generated interop assemblies are cached (`.cache/`, key = `Directory.Build.props`). The Linux Docker runner `Runner` of gitlab.goodloss.fr must be enabled for the project.
+- **GitHub Actions**: [.github/workflows/main.yml](.github/workflows/main.yml) (secret scan + build on push & PR on `main`); it has never run (0 runs as of 2026-11-26).
+- The end-to-end test (§11.5) needs the game: it does not run in CI.
 
 ### 11.4 Testing
 - Test framework: xUnit ([GLMod.Tests/GLMod.Tests.csproj](GLMod.Tests/GLMod.Tests.csproj)).
-- Scope: pure logic — entities (`GLGame`, `GLPlayer`, `GLPosition`), enums (`SabotageType`, `GameMapType`), `ServiceManager`, `GameConstants` invariants, `ApiEndpointResolver` (incl. site / recap URLs), `ServerClock`, `ApiService` response bodies (against a local TCP stub server), `MenuService`, `ShownTabTracker`, `GameHistoryList`, `PlayerApiResponse` (on captured preprod responses), `LoginResponse`, `StatFormat`, `PositionSimplifier`, `BackgroundEvents.SabotageForTask` (sabotage task → `SabotageType`, e.g. `RestoreOxy` → O2), and the E2E harness `ScenarioPlan` / `ScenarioVerifier` / `NavGrid` / `PositionAccuracy`. The test project references the interop `Assembly-CSharp.dll` for plain Among Us enums (`TaskTypes`). Anything else that touches IL2CPP / Among Us types stays untestable until further decoupling.
+- Scope: pure logic — entities (`GLGame`, `GLPlayer`, `GLPosition`), enums (`SabotageType`, `GameMapType`), `ServiceManager`, `GameConstants` invariants, `ApiEndpointResolver` (incl. site / recap URLs), `ServerClock`, `ApiService` response bodies (against a local TCP stub server), `MenuService`, `ShownTabTracker`, `GameHistoryList`, `PlayerApiResponse` (on captured preprod responses), `LoginResponse`, `StatFormat`, `PositionSimplifier`, `BackgroundEvents.SabotageForTask` (sabotage task → `SabotageType`, e.g. `RestoreOxy` → O2), and the E2E harness `ScenarioPlan` / `ScenarioVerifier` / `NavGrid` / `PositionAccuracy`. The test project uses the same NuGet game libraries (§1.4) for plain Among Us enums (`TaskTypes`) and copies BepInEx and the generated interop assemblies to its output, except the interop `Newtonsoft.Json.dll`, which would replace the one of the test runner (the test host then cannot start). Anything else that touches IL2CPP / Among Us types stays untestable until further decoupling.
 - Add new tests for any new pure-logic surface. Refactor toward injectable abstractions before adding tests that would otherwise require IL2CPP mocking.
 
 ### 11.5 End-to-end test (4 Among Us instances, online lobby: 2-game session or movement game)
@@ -608,9 +612,12 @@ Base: `https://goodloss.fr/api` (production). It can be overridden at startup wi
 ```
 GLMod/                                # Repo root
 ├── .editorconfig                     # Style rules (IDE0002 disabled).
-├── .github/workflows/main.yml        # .NET 6 CI pipeline.
+├── .github/workflows/main.yml        # GitHub Actions: secret scan + build (never run so far).
+├── .gitlab-ci.yml                    # GitLab CI: secret scan, build, unit tests (§11.2).
 ├── .gitignore                        # The "Among Us/" folder is ignored.
 ├── build.cake                        # Multi-platform release build script.
+├── Directory.Build.props             # GameVersion (Among Us = AmongUs.GameLibs.Steam version), BepInEx versions.
+├── nuget.config                      # nuget.org + nuget.bepinex.dev (game libraries, §1.4).
 ├── CLAUDE.md                         # ← THIS FILE. Living project spec.
 ├── GLMod.sln                         # Visual Studio solution (GLMod, GLMod.Tests, GLMod.TestHarness).
 ├── LICENSE                           # GPLv3.
@@ -618,7 +625,7 @@ GLMod/                                # Repo root
 ├── docs/
 │   └── dev.MD                        # Integration guide for third-party modders.
 ├── Among Us/                         # (gitignored) Local install used for debugging.
-│   └── BepInEx/                      # Core + interop DLLs (referenced by csproj).
+│   └── BepInEx/                      # Installed BepInEx; GLMod.dll copied to plugins/ after a Debug build.
 ├── GLMod.Tests/                      # xUnit test project for pure-logic types.
 │   ├── GLMod.Tests.csproj
 │   ├── ApiServiceTests.cs            # ApiService response bodies (local TCP stub server).
@@ -675,7 +682,7 @@ GLMod/                                # Repo root
 │   ├── PluginChecks.cs               # Pure logic: answers of GLPlugin.
 │   └── ScenarioVerifier.cs           # Pure logic.
 └── GLMod/                            # C# project.
-    ├── GLMod.csproj                  # Project definition, mod version, targeted Among Us version.
+    ├── GLMod.csproj                  # Project definition, mod version, NuGet game libraries.
     ├── GLMod.cs                      # Plugin entry point + static facade.
     ├── Class/                        # Cross-cutting helpers (non-services).
     │   ├── ApiEndpointResolver.cs    # API base URL (prod or GLMOD_API_ENDPOINT override).
@@ -936,7 +943,7 @@ For every change to the project:
 ## 17. Known pitfalls / Points of attention
 
 - **`GLMod.Version` vs csproj `<Version>` vs README badge**: the three must be identical. Any drift breaks display on the Good Loss side or misleads users about the installed version. The README badge URL is `https://img.shields.io/badge/GLMod-vX.Y.Z-blue` — update the `X.Y.Z` segment on every version bump.
-- **csproj `<GameVersion>` vs README**: must point to the same Among Us version — a build against the wrong Among Us version will crash because of incompatible IL2CPP signatures.
+- **`<GameVersion>` ([Directory.Build.props](Directory.Build.props)) vs README**: must point to the same Among Us version — a build against the wrong Among Us version will crash because of incompatible IL2CPP signatures. `<GameVersion>` is also the version of the `AmongUs.GameLibs.Steam` package: a game version without its package cannot be restored (wait for the BepInEx community to publish it).
 - **`PlayerControl.LocalPlayer` may be `null`** at startup (pre-menu). Always use `?.` (see the pattern in every `Log(...)`).
 - **IL2CPP**: any new `MonoBehaviour` must be registered with `ClassInjector.RegisterTypeInIl2Cpp<T>()` before instantiation.
 - **`CurrentGame` may be `null`** between `EndGame()` and the next `StartGame()`. Always check before access.
@@ -953,5 +960,5 @@ For every change to the project:
 
 ---
 
-*Last updated: 2026-11-12 — GLMod version 5.11.1.*
+*Last updated: 2026-11-26 — GLMod version 5.11.1.*
 *Every change to the project must be accompanied by an update of this file.*
