@@ -6,7 +6,7 @@
         Among Us install (CI, automatic game updates). See CLAUDE.md §1.4 and §11.
     -->
     <PropertyGroup>
-        <GameVersion>2026.3.31</GameVersion>
+        <GameVersion>2026.9.29</GameVersion>
         <!-- be.735: newest BepInEx whose Il2CppInterop (1.4.6) the interop generator of BepInEx.IL2CPP.MSBuild 2.1.0-rc.1 supports.
              Compile-time only: the game runs the BepInEx installed by the player (be.738 or newer), like the other Among Us mods (Reactor, MiraAPI). -->
         <BepInExVersion>6.0.0-be.735</BepInExVersion>

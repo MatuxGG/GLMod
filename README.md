@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/MatuxGG/GLMod">
-    <img src="https://img.shields.io/badge/GLMod-v5.11.1-blue" alt="GLMod Version">
+    <img src="https://img.shields.io/badge/GLMod-v5.12.0-blue" alt="GLMod Version">
   </a>
   <a href="https://goodloss.fr/discord">
     <img src="https://img.shields.io/badge/Good%20Loss%20Discord%20Server-Join-7289DA?logo=discord&logoColor=white" alt="Good Loss Discord Server">
@@ -61,7 +61,7 @@ When you are logged in, GLMod also tells Good Loss where you are, about every 15
 
 | Among Us - Version | Link |
 |--------------------|-----------------|
-| 2026.3.31          | [Release](https://github.com/MatuxGG/GLMod/releases/latest)
+| 2026.9.29          | [Release](https://github.com/MatuxGG/GLMod/releases/latest)
 
 # Installation
 

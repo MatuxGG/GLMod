@@ -166,5 +166,7 @@
   "role.Phantom": "Phantom",
   "role.Tracker": "Tracker",
   "role.Detective": "Detective",
-  "role.Viper": "Viper"
+  "role.Viper": "Viper",
+  "role.Judge": "Judge",
+  "role.SpiritGuide": "Spirit Guide"
 }

@@ -23,7 +23,7 @@ namespace GLMod
     public class GLMod : BasePlugin
     {
         public const string Id = "glmod";
-        public const string Version = "5.11.1";
+        public const string Version = "5.12.0";
 
         public Harmony Harmony { get; } = new Harmony(Id);
 
