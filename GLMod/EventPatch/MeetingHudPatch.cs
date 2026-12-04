@@ -21,9 +21,9 @@ namespace GLMod
                     for (int i = 0; i < MeetingHud.Instance.playerStates.Length; i++)
                     {
                         PlayerVoteArea playerVoteArea = MeetingHud.Instance.playerStates[i];
-                        if (playerVoteArea.TargetPlayerId == voterPlayer.PlayerId)
+                        if (playerVoteArea.PlayerId == voterPlayer.PlayerId)
                         {
-                            targetId = playerVoteArea.VotedFor;
+                            targetId = playerVoteArea.VotedForId;
                             found = true;
                             break;
                         }

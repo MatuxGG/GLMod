@@ -1228,14 +1228,14 @@ namespace GLMod.TestHarness
         {
             MeetingHud meeting = MeetingHud.Instance;
             return meeting != null
-                && (meeting.state == MeetingHud.VoteStates.NotVoted || meeting.state == MeetingHud.VoteStates.Voted);
+                && (meeting.state == MeetingHud.MeetingStates.NotVoted || meeting.state == MeetingHud.MeetingStates.Voted);
         }
 
         private static bool IsVotingOver()
         {
             MeetingHud meeting = MeetingHud.Instance;
             return meeting != null
-                && (meeting.state == MeetingHud.VoteStates.Results || meeting.state == MeetingHud.VoteStates.Proceeding);
+                && (meeting.state == MeetingHud.MeetingStates.Results || meeting.state == MeetingHud.MeetingStates.Proceeding);
         }
 
         private static bool IsProceedButtonShown()
