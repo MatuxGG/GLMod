@@ -5,7 +5,7 @@ Among Us was updated. You are running unattended in the GitLab CI of GLMod (dail
 - `GameVersion` in `Directory.Build.props` was just bumped from `{{OLD_VERSION}}` to `{{NEW_VERSION}}`: the game libraries now come from the `AmongUs.GameLibs.Steam` `{{NEW_VERSION}}` NuGet package (CLAUDE.md §1.4).
 - The GLMod version was bumped to `{{GLMOD_VERSION}}` in every place that must stay in sync. Do not change it, nor `Directory.Build.props`, `.gitlab-ci.yml` or `ci/`.
 - Build and unit tests on the new version before you: **{{BEFORE_STATUS}}**. Full log: `{{BEFORE_LOG}}`.
-- Interop assemblies of the game (what GLMod compiles against): old version in `{{OLD_INTEROP}}`, new version in `{{NEW_INTEROP}}`. `ilspycmd` may be installed to decompile them (`ilspycmd -t <Type> <dll>`); otherwise reflect on them with a small `dotnet` program if needed.
+- Assemblies of the game (the generated interop GLMod compiles against, or the dummy assemblies of the NuGet package if the interop was not found): old version in `{{OLD_INTEROP}}`, new version in `{{NEW_INTEROP}}`. `ilspycmd` may be installed to decompile them (`ilspycmd -t <Type> <dll>`); otherwise reflect on them with a small `dotnet` program if needed.
 
 ## Goal
 
