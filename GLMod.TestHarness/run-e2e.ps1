@@ -34,7 +34,7 @@ param(
     [string]$Scenario = 'Session',
     [int]$TimeoutSeconds = 960,
     # Server region every instance selects for the run (a custom one: official servers are refused).
-    # Default: 'Ranked EU', 'Beta Ranked EU' for the Plugin and Friends scenarios.
+    # Default: 'Beta Ranked EU' (Ranked EU is the server of the players and stays frozen).
     [string]$Region = '',
     [string]$ApiEndpoint = 'https://preprod.goodloss.fr/api',
     # Mod name the games are recorded under (GLMod.ConfigService.SetModName); empty keeps GLMod's own (Vanilla)
@@ -54,7 +54,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-if (-not $Region) { $Region = if ($Scenario -in 'Plugin', 'Friends') { 'Beta Ranked EU' } else { 'Ranked EU' } }
+if (-not $Region) { $Region = 'Beta Ranked EU' }
 
 $repo = Split-Path $PSScriptRoot -Parent
 $gameDir = Join-Path $repo 'Among Us'
