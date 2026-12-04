@@ -123,6 +123,23 @@ if (-not (Test-Path $gameExe)) { throw "Among Us not found at $gameExe" }
 if (Get-Process -Name 'Among Us' -ErrorAction SilentlyContinue) {
     throw 'Among Us is already running. Close it before starting the end-to-end test.'
 }
+# Without a logged-in Steam client, GLMod cannot log in (Steam ticket) and the host cannot create the online game.
+$steamUser = (Get-ItemProperty 'HKCU:\Software\Valve\Steam\ActiveProcess' -ErrorAction SilentlyContinue).ActiveUser
+if (-not (Get-Process -Name 'steam' -ErrorAction SilentlyContinue) -or -not $steamUser) {
+    throw 'Steam is not running (or not logged in). Start Steam before the end-to-end test.'
+}
+
+# Since 2026.9.29 the game has `single-instance=` in its boot.config: a second instance quits at once,
+# before writing any log. Removed from the test copy of the game (never the Steam install); a game
+# update copied over it brings the line back, so it is checked at every run.
+$bootConfig = Join-Path $gameDir 'Among Us_Data\boot.config'
+if (Test-Path $bootConfig) {
+    $bootLines = @(Get-Content $bootConfig)
+    if ($bootLines -match '^single-instance=') {
+        Set-Content -Path $bootConfig -Value ($bootLines -notmatch '^single-instance=') -Encoding ASCII
+        Write-Host "    removed single-instance from $bootConfig"
+    }
+}
 
 if (-not $NoBuild) {
     Write-Host '==> Building GLMod and the test harness'
