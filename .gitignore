@@ -369,3 +369,5 @@ Among Us
 # CI working folders (.gitlab-ci.yml): NuGet / interop cache, game update job
 .cache/
 .game-update/
+# Reports of the secret-scan job (CI artifacts)
+gitleaks-*.json
