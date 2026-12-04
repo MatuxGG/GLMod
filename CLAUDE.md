@@ -549,6 +549,7 @@ Base: `https://goodloss.fr/api` (production). It can be overridden at startup wi
 
 ### 11.2 CI
 - **GitLab CI** (the reference, §11.3): [.gitlab-ci.yml](.gitlab-ci.yml), on every push, merge request and tag (a branch with an open merge request only gets the merge request pipeline). `secret-scan` (shared template `good-loss/infra/ci-templates`, stage `.pre`), then `test` (`mcr.microsoft.com/dotnet/sdk:6.0`): `dotnet build GLMod.sln` + `dotnet test`, artifact `GLMod.dll` (7 days). NuGet packages and generated interop assemblies are cached (`.cache/`, key = `Directory.Build.props`). The Linux Docker runner `Runner` of gitlab.goodloss.fr must be enabled for the project.
+- Tools of the jobs: `jq` is the official static binary (checksum checked), not apt-get.
 - Other jobs (§11.6): `e2e` (PC runner, branches `auto/among-us-*` or a web pipeline with `RUN_E2E=1`), `release` (tags `X.Y.Z`, §11.3), `game-update` (scheduled pipeline with `GAME_UPDATE=1`).
 - **GitHub Actions**: [.github/workflows/main.yml](.github/workflows/main.yml) (secret scan + build on push & PR on `main`); it has never run (0 runs as of 2026-11-26).
 - The end-to-end test (§11.5) needs the game: it only runs on the PC runner.
@@ -603,7 +604,7 @@ Base: `https://goodloss.fr/api` (production). It can be overridden at startup wi
 ### 11.6 Automatic game updates
 Goal: each new Among Us version gives a merge request of a compatible GLMod, fixed, unit-tested and end-to-end tested, with nothing left to do but review, merge and tag.
 
-1. **`game-update` job** ([ci/game-update.sh](ci/game-update.sh)), daily scheduled pipeline on `main` with `GAME_UPDATE=1` (also runnable by hand, `GAME_UPDATE_FORCE_VERSION=<version>` to try it on a given version). When the BepInEx feed has an `AmongUs.GameLibs.Steam` newer than `GameVersion` and no branch `auto/among-us-<version>` exists yet:
+1. **`game-update` job** ([ci/game-update.sh](ci/game-update.sh)), daily scheduled pipeline on `main` with `GAME_UPDATE=1` (also runnable by hand or through the API, `GAME_UPDATE_FORCE_VERSION=<version>` to try it on a given version). When the BepInEx feed has an `AmongUs.GameLibs.Steam` newer than `GameVersion` and no branch `auto/among-us-<version>` exists yet:
    - bumps `GameVersion` and the GLMod **minor** version in every synchronized place (csproj, `GLMod.Version`, README badge and table, CLAUDE.md);
    - runs **Claude Code** headless (`claude -p`, prompt [ci/game-update-prompt.md](ci/game-update-prompt.md), `--permission-mode acceptEdits` with an allow list: file edits, `dotnet`, `ilspycmd`, read-only git / shell; `--dangerously-skip-permissions` is refused as root). It gets the old and new interop assemblies to compare and does not commit. It runs with an **empty environment plus a whitelist** (`env -i`), and the files of file-type variables are deleted before: on `main` the job also receives the protected variables of the `good-loss` group (`SSH_PRIVATE_KEY` of the deployments, bastion), which Claude must never see;
    - builds and tests again itself (the real gate), commits, pushes `auto/among-us-<version>` and opens a merge request with Claude's report (game changes, GLMod changes, risks), the results and a checklist. A build or tests still failing give a **draft** merge request.

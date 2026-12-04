@@ -50,6 +50,14 @@ variables:
     paths:
       - .cache/
 
+# jq for the release and game update scripts: the official static binary, checksum checked
+# (apt-get in the SDK image failed when the Debian security mirror dropped the indexed jq package).
+.jq:
+  before_script:
+    - curl -fsSL -o /usr/local/bin/jq https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-linux-amd64
+    - echo "5942c9b0934e510ee61eb3e30273f1b3fe2590df93933a93d7c58b81d19c8ff5  /usr/local/bin/jq" | sha256sum -c -
+    - chmod +x /usr/local/bin/jq
+
 test:
   extends: .dotnet
   stage: test
@@ -103,25 +111,25 @@ release:
     # Whole history: release notes since the previous tag
     GIT_DEPTH: "0"
   before_script:
-    - apt-get update -qq && apt-get install -y -qq jq >/dev/null
+    - !reference [.jq, before_script]
   script:
     - bash ci/github-release.sh
 
 # Daily scheduled pipeline (CI/CD > Schedules, variable GAME_UPDATE=1) on main; can also be run by hand
-# with GAME_UPDATE=1 (and GAME_UPDATE_FORCE_VERSION=<version> to try the job on a given version).
+# (or through the API) with GAME_UPDATE=1 (and GAME_UPDATE_FORCE_VERSION=<version> to try the job on a given version).
 game-update:
   extends: .dotnet
   stage: update
   timeout: 2h
   rules:
-    - if: '$GAME_UPDATE == "1" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && ($CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web")'
+    - if: '$GAME_UPDATE == "1" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && ($CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api")'
   # The bot pushes its own branch: no shallow clone (the push would be refused).
   variables:
     GIT_DEPTH: "0"
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
     DISABLE_AUTOUPDATER: "1"
   before_script:
-    - apt-get update -qq && apt-get install -y -qq jq >/dev/null
+    - !reference [.jq, before_script]
     - curl -fsSL https://claude.ai/install.sh | bash -s stable
     - export PATH="$HOME/.local/bin:$HOME/.dotnet/tools:$PATH"
     - claude --version
