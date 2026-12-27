@@ -13,6 +13,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -187,9 +188,12 @@ namespace GLMod.Services.Implementations
             string responseString = null;
             string error = null;
 
+            // The site keeps the account of the token as the host: only it, or a player of the game, can then
+            // end the game (see EndGame). Not logged in: the game is sent all the same, without an owner.
             yield return ApiService.PostFormAsync(_apiEndpoint + "/game/start", form,
                 result => responseString = result,
-                err => error = err
+                err => error = err,
+                _authService.BearerToken
             );
 
             if (error != null)
@@ -614,7 +618,7 @@ namespace GLMod.Services.Implementations
             // Mods may end the game before AmongUsClient.OnGameEnd (Among Us Ranked does)
             TasksMaxRecorder.Record(CurrentGame);
 
-            yield return PostEndGame(_apiEndpoint + "/game/end", CurrentGame, Log, step => Step = step, () => CurrentGame);
+            yield return PostEndGame(_apiEndpoint + "/game/end", CurrentGame, Log, step => Step = step, () => CurrentGame, _authService.BearerToken);
         }
 
         /// <summary>
@@ -622,16 +626,25 @@ namespace GLMod.Services.Implementations
         /// after an HTTP or network error the next game must still be started and sent.
         /// The step is left alone if getCurrentGame no longer returns this game: it belongs to the
         /// game started or reset while /game/end was pending.
+        /// bearerToken (when not empty) is sent as "Authorization: Bearer": a game started with a token is
+        /// only ended with the one of its host or of a player of the game.
         /// </summary>
         public static IEnumerator PostEndGame(string url, GLGame game, System.Action<string> log,
-            System.Action<GameStep> setStep, System.Func<GLGame> getCurrentGame = null)
+            System.Action<GameStep> setStep, System.Func<GLGame> getCurrentGame = null, string bearerToken = null)
         {
             yield return CoroutineHelpers.RunAsync(
                 async () =>
                 {
                     string json = GLJson.Serialize<GLGame>(game);
-                    var content = new StringContent(json, Encoding.UTF8, "application/json");
-                    var response = await HttpHelper.Client.PostAsync(url, content).ConfigureAwait(false);
+                    using var request = new HttpRequestMessage(HttpMethod.Post, url)
+                    {
+                        Content = new StringContent(json, Encoding.UTF8, "application/json")
+                    };
+                    if (!string.IsNullOrEmpty(bearerToken))
+                    {
+                        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
+                    }
+                    var response = await HttpHelper.Client.SendAsync(request).ConfigureAwait(false);
                     response.EnsureSuccessStatusCode();
                     await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 },

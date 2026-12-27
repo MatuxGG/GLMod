@@ -136,7 +136,7 @@ Every service is exposed statically via the main `GLMod` class and has a dedicat
 ### 3.1 `IAuthenticationService` — [Interfaces/IAuthenticationService.cs](GLMod/Services/Interfaces/IAuthenticationService.cs)
 - **Role**: handle Steam → Good Loss authentication.
 - **Steam ticket login** (since 5.7.0): `Login()` asks Steam for a session ticket ([SteamSessionTicket.cs](GLMod/Class/SteamSessionTicket.cs), `SteamUser.GetAuthSessionTicket` — Among Us's Steam SDK has no `GetAuthTicketForWebApi`) and sends its hex as `POST {API}/user/login` `steamTicket`. The site has Steam validate it for the Among Us app id (945360), so the SteamID is **proven**, not declared. Answers:
-  - `200` JSON `{"token": "glm_…", "username", "expiresAt"}` (`GLLoginResponse`) → logged in; the token is secret and goes as `Authorization: Bearer` on the calls that act for the player (`/game/addMyPlayer`, `/user/steamownerships`).
+  - `200` JSON `{"token": "glm_…", "username", "expiresAt"}` (`GLLoginResponse`) → logged in; the token is secret and goes as `Authorization: Bearer` on the calls that act for the player (`/game/addMyPlayer`, `/user/steamownerships`) and, since 5.12.0, on `/game/start` and `/game/end`: the site then lets only the host or a player of the game end it.
   - `401 {"error":"Invalid ticket"}` → sent once more after `STEAM_TICKET_RETRY_DELAY` (Steam may not have registered a brand new ticket yet).
   - `403` + body prefixed `"Banned: "` → banned, reason follows the prefix.
   - anything else (no ticket, `429`, `503` Steam outage, network, an API without the ticket login — the old one answers 403 with an empty body) → **not logged in**, the reason is logged (`[Login] failed: …`, `LoginResponse.FailureDetail`: the body of a refused `2xx` answer, or of any answer holding `glm_`, is never logged — it may carry the game token).
@@ -521,10 +521,10 @@ Base: `https://goodloss.fr/api` (production). It can be overridden at startup wi
 | `/friends/settings`            | POST   | FriendsService    | Changes the settings (`refuseRequests`, `appearOffline`, `onlineAlert`). |
 | `/lobbies/next?language=&mod=` | GET    | PlannedLobbyService | Next planned lobby and its texts, without token (banner of the main menu). |
 | `/data`                        | POST   | IntegrityService  | Generic data lookup by id; `checksum_*` ids hold DLL checksums (§3.6). |
-| `/game/start`                  | POST   | GameStateManager  | Sends a new match.                     |
+| `/game/start`                  | POST   | GameStateManager  | Sends a new match (Bearer game token: its account is the host). |
 | `/game/addMyPlayer`            | POST   | GameStateManager  | Registers the local player (Bearer game token). |
 | `/game/getShieldPlayer`        | POST   | GameStateManager  | Returns the T1 shield candidate.       |
-| `/game/end`                    | POST   | GameStateManager  | Finalizes a match.                     |
+| `/game/end`                    | POST   | GameStateManager  | Finalizes a match (Bearer game token of the host or of a player of the game). |
 | `/player/challengerItems`      | POST   | ItemService       | Player's unlocked items.               |
 | `/player/rank`                 | POST   | RankService       | Player rank by mod.                    |
 | `/player/sessions?username=`   | GET    | PlayerService     | Last 10 sessions of a player (menu, Sessions tab). |
@@ -655,7 +655,7 @@ GLMod/                                # Repo root
 │   ├── ApiServiceTests.cs            # ApiService response bodies (local TCP stub server).
 │   ├── EntityTests.cs
 │   ├── AddMyPlayerTests.cs           # AddMyPlayer result on HTTP / network errors (local TCP stub server).
-│   ├── EndGameTests.cs               # EndGame step reset on /game/end errors, next game's step kept (local TCP stub server).
+│   ├── EndGameTests.cs               # EndGame step reset on /game/end errors, next game's step kept, game token sent (local TCP stub server).
 │   ├── EnumTests.cs
 │   ├── GameConstantsTests.cs         # + ApiEndpointResolver.
 │   ├── GameHistoryTests.cs           # GameHistoryList.

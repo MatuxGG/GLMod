@@ -98,17 +98,35 @@ namespace GLMod.Tests
         }
 
         /// <summary>
-        /// Serves one HTTP response with the given status and drives the coroutine to its end.
-        /// onRequest runs once the request is received, before the response is sent.
+        /// The site only lets the host or a player of the game end a game started with a game token.
         /// </summary>
-        private static void RunWithStub(string status, Func<string, IEnumerator> coroutine, Action onRequest = null)
+        [Theory]
+        [InlineData("glm_secret", "Authorization: Bearer glm_secret")]
+        [InlineData("", null)]
+        [InlineData(null, null)]
+        public void PostEndGame_SendsTheGameToken(string token, string expected)
+        {
+            string headers = null;
+
+            RunWithStub("200 OK", url => GameStateManager.PostEndGame(url, Game(), null, null, null, token),
+                onHeaders: h => headers = h);
+
+            string authorization = Array.Find(headers.Split("\r\n"), l => l.StartsWith("Authorization:", StringComparison.OrdinalIgnoreCase));
+            Assert.Equal(expected, authorization);
+        }
+
+        /// <summary>
+        /// Serves one HTTP response with the given status and drives the coroutine to its end.
+        /// onRequest runs once the request is received, before the response is sent; onHeaders gets its headers.
+        /// </summary>
+        private static void RunWithStub(string status, Func<string, IEnumerator> coroutine, Action onRequest = null, Action<string> onHeaders = null)
         {
             var listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start();
             try
             {
                 int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-                Task server = Task.Run(() => ServeOnce(listener, status, onRequest));
+                Task server = Task.Run(() => ServeOnce(listener, status, onRequest, onHeaders));
 
                 Drive(coroutine($"http://127.0.0.1:{port}/"));
                 server.Wait(TimeSpan.FromSeconds(10));
@@ -131,7 +149,7 @@ namespace GLMod.Tests
             }
         }
 
-        private static void ServeOnce(TcpListener listener, string status, Action onRequest)
+        private static void ServeOnce(TcpListener listener, string status, Action onRequest, Action<string> onHeaders)
         {
             using TcpClient client = listener.AcceptTcpClient();
             NetworkStream stream = client.GetStream();
@@ -146,6 +164,7 @@ namespace GLMod.Tests
                 if (read == 0) return;
                 request.Append(Encoding.ASCII.GetString(buffer, 0, read));
             }
+            onHeaders?.Invoke(request.ToString(0, headerEnd));
             int contentLength = 0;
             foreach (string line in request.ToString(0, headerEnd).Split("\r\n"))
             {
