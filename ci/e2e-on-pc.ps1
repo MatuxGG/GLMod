@@ -5,8 +5,10 @@
 
 .DESCRIPTION
     1. Refuses to start when Among Us is running (somebody is playing on the PC): retry the job later.
-    2. Checks that the Steam install has the GameVersion of the branch (Steam updates it by itself; the
-       AmongUs.GameLibs.Steam package may target a version Steam does not have yet, or the reverse).
+    2. Checks that the Steam install has the GameVersion of the branch. The PC is a VM started for the job
+       (woken by the homelab, off the rest of the time), so Steam may still have to download the game
+       update: asks Steam for it and waits, 30 minutes at most. Fails at once when Steam is already ahead
+       of the branch (waiting would not help).
     3. Brings the dev copy (the "Among Us" folder with BepInEx, never the Steam install) to that version by
        copying the game files from the Steam install, and lets BepInEx regenerate its interop once.
        A change of 32/64-bit needs another BepInEx build: manual case, the job stops and says so.
@@ -43,18 +45,42 @@ function Get-Bitness($file) {
     switch ([BitConverter]::ToUInt16($bytes, $pe + 4)) { 0x14c { 'x86' } 0x8664 { 'x64' } default { 'unknown' } }
 }
 
+# True when Steam has finished with the game (StateFlags 4 = fully installed, nothing to update or validate).
+function Test-SteamIdle($dir) {
+    $manifest = Join-Path (Split-Path (Split-Path $dir -Parent) -Parent) 'appmanifest_945360.acf'
+    if (-not (Test-Path $manifest)) { return $true }   # not a Steam library: nothing to wait for
+    return [regex]::Match((Get-Content $manifest -Raw), '"StateFlags"\s+"(\d+)"').Groups[1].Value -eq '4'
+}
+
+# Waits until the Steam install has the version $wanted, and returns the version it has in the end.
+function Wait-SteamUpdate($dir, $wanted, $minutes) {
+    $version = Get-GameVersion $dir
+    if ([version]$version -ge [version]$wanted) { return $version }
+    Write-Step "Steam install $version, $wanted wanted: asking Steam for the update ($minutes min at most)"
+    # Validating makes Steam download a pending update now (it may otherwise plan it for later), and starts Steam when needed.
+    Start-Process 'steam://validate/945360'
+    $deadline = (Get-Date).AddMinutes($minutes)
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds 15
+        # The files are being replaced: an unreadable version only means "not yet"
+        try { $version = Get-GameVersion $dir } catch { continue }
+        if ([version]$version -ge [version]$wanted -and (Test-SteamIdle $dir)) { break }
+    }
+    return $version
+}
+
 if (Get-Process -Name 'Among Us' -ErrorAction SilentlyContinue) {
     throw 'Among Us is running on the PC (somebody is playing?). Retry the e2e job once the game is closed.'
 }
 
 $props = Get-Content (Join-Path $repo 'Directory.Build.props') -Raw
 $target = [regex]::Match($props, '<GameVersion>([^<]+)</GameVersion>').Groups[1].Value
-$steamVersion = Get-GameVersion $steamDir
+$steamVersion = Wait-SteamUpdate $steamDir $target 30
 $devVersion = Get-GameVersion $devDir
 Write-Step "Branch targets Among Us $target; Steam install $steamVersion; dev copy $devVersion"
 
 if ($steamVersion -ne $target) {
-    throw "The Steam install has Among Us $steamVersion, the branch targets $target. Wait for Steam (or for the game libraries package) and retry."
+    throw "The Steam install has Among Us $steamVersion, the branch targets $target. Retry once Steam has it (or once the game libraries package has caught up)."
 }
 
 $gameBitness = Get-Bitness (Join-Path $steamDir 'Among Us.exe')

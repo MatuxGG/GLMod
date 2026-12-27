@@ -86,6 +86,8 @@ test:
 # On the PC with the game (ci/install-pc-runner.ps1): 4 instances, online lobby, preprod API.
 # Automatic on the branches of the game update job; on another protected branch, run a pipeline
 # from the GitLab UI with RUN_E2E=1. Fails at once (retry later) when the game is open on the PC.
+# The PC is a VM, off by default: the homelab starts it when this job is pending and stops it afterwards
+# (good-loss/infra/Homelab, tools/reveil-windows), so the job waits a few minutes for its runner.
 e2e:
   stage: e2e
   tags:
@@ -93,7 +95,7 @@ e2e:
   needs:
     - job: test
       artifacts: false
-  timeout: 90m
+  timeout: 2h
   rules:
     - if: '$CI_COMMIT_REF_PROTECTED == "true" && $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^auto\/among-us-/'
     - if: '$CI_COMMIT_REF_PROTECTED == "true" && $CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH && $RUN_E2E == "1"'
