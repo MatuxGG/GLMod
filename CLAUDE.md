@@ -42,7 +42,7 @@ Any code review MUST reject contributions that introduce non-English identifiers
 
 ### 1.1 Identity
 - **Name**: GLMod (Good Loss Mod)
-- **Current version**: `5.12.0` (see [GLMod/GLMod.csproj](GLMod/GLMod.csproj) and [GLMod/GLMod.cs](GLMod/GLMod.cs))
+- **Current version**: `5.13.0` (see [GLMod/GLMod.csproj](GLMod/GLMod.csproj) and [GLMod/GLMod.cs](GLMod/GLMod.cs))
 - **BepInEx plugin Id**: `glmod`
 - **Author**: Matux
 - **License**: GNU GPLv3
@@ -136,7 +136,7 @@ Every service is exposed statically via the main `GLMod` class and has a dedicat
 ### 3.1 `IAuthenticationService` — [Interfaces/IAuthenticationService.cs](GLMod/Services/Interfaces/IAuthenticationService.cs)
 - **Role**: handle Steam → Good Loss authentication.
 - **Steam ticket login** (since 5.7.0): `Login()` asks Steam for a session ticket ([SteamSessionTicket.cs](GLMod/Class/SteamSessionTicket.cs), `SteamUser.GetAuthSessionTicket` — Among Us's Steam SDK has no `GetAuthTicketForWebApi`) and sends its hex as `POST {API}/user/login` `steamTicket`. The site has Steam validate it for the Among Us app id (945360), so the SteamID is **proven**, not declared. Answers:
-  - `200` JSON `{"token": "glm_…", "username", "expiresAt"}` (`GLLoginResponse`) → logged in; the token is secret and goes as `Authorization: Bearer` on the calls that act for the player (`/game/addMyPlayer`, `/user/steamownerships`) and, since 5.12.0, on `/game/start` and `/game/end`: the site then lets only the host or a player of the game end it.
+  - `200` JSON `{"token": "glm_…", "username", "expiresAt"}` (`GLLoginResponse`) → logged in; the token is secret and goes as `Authorization: Bearer` on the calls that act for the player (`/game/addMyPlayer`, `/user/steamownerships`) and, since 5.13.0, on `/game/start` and `/game/end`: the site then lets only the host or a player of the game end it.
   - `401 {"error":"Invalid ticket"}` → sent once more after `STEAM_TICKET_RETRY_DELAY` (Steam may not have registered a brand new ticket yet).
   - `403` + body prefixed `"Banned: "` → banned, reason follows the prefix.
   - anything else (no ticket, `429`, `503` Steam outage, network, an API without the ticket login — the old one answers 403 with an empty body) → **not logged in**, the reason is logged (`[Login] failed: …`, `LoginResponse.FailureDetail`: the body of a refused `2xx` answer, or of any answer holding `glm_`, is never logged — it may carry the game token).
@@ -988,5 +988,5 @@ For every change to the project:
 
 ---
 
-*Last updated: 2026-12-04 — GLMod version 5.12.0.*
+*Last updated: 2026-12-27 — GLMod version 5.13.0.*
 *Every change to the project must be accompanied by an update of this file.*
